@@ -1,6 +1,7 @@
 """beatcut: song + folder of clips -> beat-aware edit.
 usage: python beatcut.py SONG CLIPS_DIR OUT_DIR [--looks clean,effects,film70,vhs80,sketch] [--like REFERENCE]"""
 import argparse, csv, json, os, subprocess, tempfile
+import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
 import analyze, catalog, plan, reference, render
 
@@ -21,7 +22,7 @@ def main():
         print("reference:", m, "->", r)
     os.makedirs(a.out, exist_ok=True)
     files = [f for f in sorted(os.listdir(a.clips)) if f.lower().endswith((".mp4", ".mov", ".webm", ".ogv", ".mkv", ".m4v"))]
-    with tempfile.TemporaryDirectory() as tmp, ProcessPoolExecutor(4) as ex:
+    with tempfile.TemporaryDirectory() as tmp, ProcessPoolExecutor(4, mp_context=multiprocessing.get_context("spawn")) as ex:
         clips = dict(ex.map(prep, [(f"{a.clips}/{f}", f"{tmp}/{os.path.splitext(f)[0]}.mp4") for f in files]))
         print(catalog.save(clips, f"{a.out}/catalog.csv"), "shots catalogued")
         song = analyze.song(a.song); edl = render.effects_for(plan.choose(song, clips, pace))
